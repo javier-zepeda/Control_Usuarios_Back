@@ -7,14 +7,17 @@ const { ErrorDeRegla } = require('../helpers/errores.helper');
 // el permiso roles.editar_permisos.
 
 
+// Los WITH (UPDLOCK, HOLDLOCK) bloquean lo leído hasta el final de la transacción:
+// así dos personas no pueden quitar al último administrador al mismo tiempo
+// (la base tiene RCSI, y sin esto cada una vería todavía al otro administrador).
 async function contarAdministradores(transaccion) {
     const filas = await baseDatos.query(
         `SELECT COUNT(DISTINCT u.id) AS total
          FROM dbo.COTI_tbl_usuario_rol ur WITH (UPDLOCK, HOLDLOCK)
-         JOIN dbo.COTI_tbl_usuarios u     ON u.id = ur.usuario_id
-         JOIN dbo.COTI_tbl_roles r        ON r.id = ur.rol_id
+         JOIN dbo.COTI_tbl_usuarios u     WITH (UPDLOCK, HOLDLOCK) ON u.id = ur.usuario_id
+         JOIN dbo.COTI_tbl_roles r        WITH (UPDLOCK, HOLDLOCK) ON r.id = ur.rol_id
          JOIN dbo.tbl_aplicaciones a      ON a.id = r.aplicacion_id
-         JOIN dbo.COTI_tbl_rol_permiso rp ON rp.rol_id = r.id
+         JOIN dbo.COTI_tbl_rol_permiso rp WITH (UPDLOCK, HOLDLOCK) ON rp.rol_id = r.id
          JOIN dbo.COTI_tbl_permisos p     ON p.id = rp.permiso_id
          WHERE a.codigo = :codigo
            AND p.nombre = :permiso

@@ -1,5 +1,6 @@
 const { QueryTypes } = require('sequelize');
 const baseDatos = require('../config/baseDatos');
+const { ErrorDeRegla } = require('../helpers/errores.helper');
 
 // Aplicaciones registradas en dbo.tbl_aplicaciones y sus roles las aplicaciones se crean por medio de Script en BD 
 
@@ -49,6 +50,19 @@ async function buscarAplicacion(idAplicacion, transaccion = null) {
     return filas[0];
 }
 
+// La aplicación, o error si no existe o está inactiva
+async function buscarAplicacionParaCambiar(idAplicacion, transaccion) {
+    const aplicacion = await buscarAplicacion(idAplicacion, transaccion);
+
+    if (aplicacion === null) {
+        throw new ErrorDeRegla('La aplicación ' + idAplicacion + ' no existe', 404);
+    }
+    if (!aplicacion.activo) {
+        throw new ErrorDeRegla('La aplicación ' + aplicacion.nombre + ' está inactiva: no se pueden cambiar sus roles', 409);
+    }
+    return aplicacion;
+}
+
 // Roles de una aplicación (activos e inactivos)
 async function buscarRolesDeAplicacion(idAplicacion, transaccion = null) {
     return baseDatos.query(
@@ -59,4 +73,4 @@ async function buscarRolesDeAplicacion(idAplicacion, transaccion = null) {
     );
 }
 
-module.exports = { listarAplicacionesConRoles, buscarAplicacion, buscarRolesDeAplicacion };
+module.exports = { listarAplicacionesConRoles, buscarAplicacion, buscarAplicacionParaCambiar, buscarRolesDeAplicacion };

@@ -1,3 +1,4 @@
+const { QueryTypes } = require('sequelize');
 const baseDatos = require('../config/baseDatos');
 
 // Bitácora del Control de Usuarios (tabla Control_Usuarios.bitacora).
@@ -48,4 +49,95 @@ function aJson(valor) {
     return JSON.stringify(valor);
 }
 
-module.exports = { registrar };
+// Consulta la bitácora con filtros, de lo más nuevo a lo más viejo y por páginas.
+//   filtros → los datos de validarFiltrosBitacora (bitacora.validator.js)
+// Devuelve { total, pagina, tamano, registros }.
+async function listar(filtros) {
+    const condiciones = [];
+    const parametros = {};
+
+    if (filtros.desde !== null) {
+        condiciones.push('b.fecha >= :desde');
+        parametros.desde = filtros.desde;
+    }
+    if (filtros.hasta !== null) {
+        // "hasta" incluye todo ese día: menor que el día siguiente
+        condiciones.push('b.fecha < DATEADD(DAY, 1, CAST(:hasta AS date))');
+        parametros.hasta = filtros.hasta;
+    }
+    if (filtros.aplicacionId !== null) {
+        condiciones.push('b.aplicacion_id = :aplicacion_id');
+        parametros.aplicacion_id = filtros.aplicacionId;
+    }
+    if (filtros.accion !== null) {
+        condiciones.push('b.accion = :accion');
+        parametros.accion = filtros.accion;
+    }
+    if (filtros.tipo !== null) {
+        condiciones.push('b.tipo_objeto = :tipo');
+        parametros.tipo = filtros.tipo;
+    }
+    if (filtros.objetoId !== null) {
+        condiciones.push('b.objeto_id = :objeto_id');
+        parametros.objeto_id = filtros.objetoId;
+    }
+    if (filtros.usuarioId !== null) {
+        condiciones.push('b.usuario_id = :usuario_id');
+        parametros.usuario_id = filtros.usuarioId;
+    }
+
+    let donde = '';
+    if (condiciones.length > 0) {
+        donde = 'WHERE ' + condiciones.join(' AND ');
+    }
+
+    const conteo = await baseDatos.query(
+        `SELECT COUNT(*) AS total FROM Control_Usuarios.bitacora b ${donde}`,
+        { replacements: parametros, type: QueryTypes.SELECT }
+    );
+
+    const registros = await baseDatos.query(
+        // fecha como texto (igual que en Pases): es la hora de Guatemala que guarda SQL Server,
+        // y así el front no la corre 6 horas creyendo que es UTC
+        `SELECT b.id_bitacora AS id, CONVERT(VARCHAR(19), b.fecha, 126) AS fecha, b.usuario_id, b.correo, u.nombre AS usuario_nombre,
+                b.accion, b.aplicacion_id, a.nombre AS aplicacion_nombre,
+                b.tipo_objeto, b.objeto_id, b.descripcion, b.antes, b.despues
+         FROM Control_Usuarios.bitacora b
+         LEFT JOIN dbo.COTI_tbl_usuarios u ON u.id = b.usuario_id
+         LEFT JOIN dbo.tbl_aplicaciones a  ON a.id = b.aplicacion_id
+         ${donde}
+         ORDER BY b.fecha DESC, b.id_bitacora DESC
+         OFFSET :saltar ROWS FETCH NEXT :tamano ROWS ONLY`,
+        {
+            replacements: {
+                ...parametros,
+                saltar: (filtros.pagina - 1) * filtros.tamano,
+                tamano: filtros.tamano
+            },
+            type: QueryTypes.SELECT
+        }
+    );
+
+    // antes y despues se guardan como texto JSON: se mandan al front como objetos
+    for (const registro of registros) {
+        registro.id = Number(registro.id);   // bigint llega como texto
+        registro.antes = deJson(registro.antes);
+        registro.despues = deJson(registro.despues);
+    }
+
+    return {
+        total: conteo[0].total,
+        pagina: filtros.pagina,
+        tamano: filtros.tamano,
+        registros: registros
+    };
+}
+
+function deJson(texto) {
+    if (texto === null) {
+        return null;
+    }
+    return JSON.parse(texto);
+}
+
+module.exports = { registrar, listar };

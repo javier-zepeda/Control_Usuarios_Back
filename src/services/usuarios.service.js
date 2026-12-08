@@ -2,7 +2,7 @@ const { QueryTypes } = require('sequelize');
 const baseDatos = require('../config/baseDatos');
 const { CODIGO_APLICACION } = require('../config/aplicacion');
 const { ErrorDeRegla } = require('../helpers/errores.helper');
-const { buscarAplicacion, buscarRolesDeAplicacion } = require('./aplicaciones.service');
+const { buscarAplicacionParaCambiar, buscarRolesDeAplicacion } = require('./aplicaciones.service');
 const { revisarQueQuedeAdministrador } = require('./protecciones.service');
 const bitacora = require('./bitacora.service');
 
@@ -328,19 +328,6 @@ async function buscarUsuarioParaCambiar(idUsuario, transaccion) {
         throw new ErrorDeRegla('El usuario no existe', 404);
     }
     return usuario;
-}
-
-// La aplicación, o error si no existe o está inactiva
-async function buscarAplicacionParaCambiar(idAplicacion, transaccion) {
-    const aplicacion = await buscarAplicacion(idAplicacion, transaccion);
-
-    if (aplicacion === null) {
-        throw new ErrorDeRegla('La aplicación ' + idAplicacion + ' no existe', 404);
-    }
-    if (!aplicacion.activo) {
-        throw new ErrorDeRegla('La aplicación ' + aplicacion.nombre + ' está inactiva: no se pueden cambiar sus roles', 409);
-    }
-    return aplicacion;
 }
 
 // Revisa que los roles pedidos sean de la aplicación.

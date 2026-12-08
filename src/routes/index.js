@@ -3,6 +3,9 @@ const baseDatos = require('../config/baseDatos');
 const sesionRoutes = require('./sesion.routes');
 const aplicacionesRoutes = require('./aplicaciones.routes');
 const usuariosRoutes = require('./usuarios.routes');
+const rolesRoutes = require('./roles.routes');
+const permisosRoutes = require('./permisos.routes');
+const bitacoraRoutes = require('./bitacora.routes');
 
 const router = Router();
 
@@ -24,5 +27,14 @@ router.use('/aplicaciones', aplicacionesRoutes);
 
 // Usuarios y sus accesos: /api/usuarios
 router.use('/usuarios', usuariosRoutes);
+
+// Roles (editar, estado y permisos): /api/roles
+router.use('/roles', rolesRoutes);
+
+// Descripción de los permisos: /api/permisos
+router.use('/permisos', permisosRoutes);
+
+// Historial de cambios: /api/bitacora
+router.use('/bitacora', bitacoraRoutes);
 
 module.exports = router;
